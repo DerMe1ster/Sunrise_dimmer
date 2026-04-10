@@ -1,35 +1,11 @@
 #include <Arduino.h>
 #include <EEPROM.h>
+#include <func.h>
 
 #define PWM_pin 3
 #define pwm_min 1
-#define pwm_max 255
+byte pwm_max;
 #define gamma 2.2
-
-#define debug 0
-
-void save(uint32_t& time) {
-  EEPROM.put(0, time);
-}
-
-uint32_t read() {
-  uint32_t time;
-  EEPROM.get(0, time);
-  return time;
-}
-
-void readTime(uint32_t& global_time) {
-  if(Serial.available()) {
-    uint32_t time;
-    time = Serial.parseInt();
-    Serial.print(F("\nThe sunrise time saved and set for "));
-    Serial.print(time);
-    Serial.println(F(" minutes\n"));
-    save(time);
-    global_time = read() * 1000 * 60;
-  }
-}
-
 
 int main() {
   init();
@@ -40,20 +16,26 @@ int main() {
   TCCR2B = (TCCR2B & 0xF8) | 1;
 
   uint32_t last;
-  uint32_t time = read();
-  uint32_t global_time = read() * 1000 * 60;
+  uint32_t time = read_time();
+  uint32_t global_time = read_time() * 1000 * 60;
   byte pwm;
 
-  Serial.print(F("Now sunrise time is set for "));
+  Serial.print(F("Sunrise time = "));
   Serial.print(time);
-  Serial.println(F(" minutes\n"));
+  Serial.print(F(" minutes\n"));
+  Serial.print(F("Max brightness = "));
+  pwm_max = read_pwm_max();
+  Serial.print(pwm_max);
+  Serial.print(F(" (a number in 1-255 range)\n\n"));
 
-  Serial.println(F("Send the number of minutes during which the sunrise shoud last"));
+  Serial.println(F("Commands list:"));
+  Serial.println(F("set_time={a number of minutes}"));
+  Serial.println(F("set_brightness={a number in range 1-255}"));
 
   while(1) {
     if(millis() - last >= 10) {
       last = millis();
-      readTime(global_time);
+      checkSerial(global_time, pwm_max);
 
       if(global_time >= millis()) {
         pwm = map(millis(), 0, global_time, pwm_min, pwm_max);
@@ -61,7 +43,7 @@ int main() {
         pwm = constrain(pwm, pwm_min, pwm_max);
         analogWrite(PWM_pin, pwm);
 
-        if(debug) {Serial.print(F("pwm = ")); Serial.print(pwm); Serial.print(F(" | millis = ")); Serial.println(millis());}
+        //if(debug) {Serial.print(F("pwm = ")); Serial.print(pwm); Serial.print(F(" | millis = ")); Serial.println(millis());}
       }
       else{
         analogWrite(PWM_pin, pwm_max);
